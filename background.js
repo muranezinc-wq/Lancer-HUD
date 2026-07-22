@@ -6,8 +6,7 @@ const STATS_KEY = "com.centelha.lancer-hud/stats";
 const HUD_MARKER_KEY = "com.centelha.lancer-hud/hud-marker";
 
 const HUD_WIDTH = 260;
-const HUD_HEIGHT = 150;
-const CELLS_WIDE = 1.8; // largura da HUD em "células" de grid, independente do dpi da cena
+const HUD_HEIGHT = 150; // proporção mantida ao escalar a HUD pro tamanho do token
 
 function escapeXml(str) {
   return (str || "")
@@ -83,6 +82,26 @@ function statsHash(stats) {
   return JSON.stringify(stats);
 }
 
+// Calcula a posição/tamanho reais do token na cena (mesma lógica usada
+// por outras extensões de HP bar, já que o SDK não expõe isso pronto)
+async function getImageBounds(token) {
+  const sceneDpi = await OBR.scene.grid.getDpi();
+  const dpiScale = sceneDpi / token.grid.dpi;
+  const width = token.image.width * dpiScale * token.scale.x;
+  const height = token.image.height * dpiScale * token.scale.y;
+  const offsetX = (token.grid.offset.x / token.image.width) * width;
+  const offsetY = (token.grid.offset.y / token.image.height) * height;
+
+  return {
+    position: {
+      x: token.position.x - offsetX,
+      y: token.position.y - offsetY,
+    },
+    width,
+    height,
+  };
+}
+
 async function sync() {
   const allItems = await OBR.scene.items.getItems();
 
@@ -106,22 +125,20 @@ async function sync() {
     await OBR.scene.items.deleteItems(orphanIds);
   }
 
-  const assetDpi = HUD_WIDTH / CELLS_WIDE;
+  const sceneDpi = await OBR.scene.grid.getDpi();
 
   for (const token of tokensWithStats) {
     const stats = token.metadata[STATS_KEY];
     const hash = statsHash(stats);
 
-    let bounds = null;
-    try {
-      bounds = await OBR.scene.items.getItemBounds([token.id]);
-    } catch (e) {
-      bounds = null;
-    }
+    const bounds = await getImageBounds(token);
+    // largura final da HUD na cena = mesma largura do token
+    const desiredWidth = bounds.width;
+    const assetDpi = (HUD_WIDTH * sceneDpi) / desiredWidth;
+    const gap = sceneDpi * 0.06;
 
-    const gap = assetDpi * 0.12;
-    const posX = token.position.x;
-    const posY = bounds ? bounds.max.y + gap : token.position.y + assetDpi * 0.6;
+    const posX = bounds.position.x + bounds.width / 2;
+    const posY = bounds.position.y + bounds.height + gap;
 
     const existing = hudByTokenId.get(token.id);
 
@@ -151,9 +168,11 @@ async function sync() {
       )
         .position({ x: posX, y: posY })
         .attachedTo(token.id)
-        .layer("ATTACHMENT")
+        .layer(token.layer)
+        .zIndex((token.zIndex ?? 0) + 1)
         .locked(true)
         .disableHit(true)
+        .disableAttachmentBehavior(["ROTATION"])
         .visible(token.visible !== false)
         .name("Lancer HUD")
         .build();

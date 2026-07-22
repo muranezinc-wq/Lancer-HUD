@@ -2,9 +2,7 @@
   "name": "Lancer HUD",
   "version": "1.0.0",
   "manifest_version": 1,
-  "background": {
-    "url": "/Lancer-HUD/background.html"
-  },
+  "background_url": "/Lancer-HUD/background.html",
   "action": {
     "title": "Lancer HUD",
     "icon": "/Lancer-HUD/icon.svg",
