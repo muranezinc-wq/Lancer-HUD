@@ -4,8 +4,8 @@
   "manifest_version": 1,
   "action": {
     "title": "Lancer HUD",
-    "icon": "icon.svg",
-    "popover": "index.html",
+    "icon": "/Lancer-HUD/icon.svg",
+    "popover": "/Lancer-HUD/index.html",
     "height": 480,
     "width": 380
   }
