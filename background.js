@@ -78,6 +78,25 @@ function svgToDataUri(svg) {
   return `data:image/svg+xml;base64,${base64}`;
 }
 
+// O Owlbear só aceita imagens bitmap (PNG/JPEG/etc), não SVG cru.
+// Por isso desenhamos o SVG num canvas escondido e exportamos como PNG.
+function svgToPngDataUri(svg, width, height) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext("2d");
+      ctx.clearRect(0, 0, width, height);
+      ctx.drawImage(img, 0, 0, width, height);
+      resolve(canvas.toDataURL("image/png"));
+    };
+    img.onerror = reject;
+    img.src = svgToDataUri(svg);
+  });
+}
+
 function statsHash(stats) {
   return JSON.stringify(stats);
 }
@@ -150,10 +169,11 @@ async function sync() {
       const sameVisibility = existing.visible === (token.visible !== false);
 
       if (!samePosition || !sameHash || !sameVisibility) {
-        const dataUri = svgToDataUri(buildHudSvg(stats));
+        const dataUri = await svgToPngDataUri(buildHudSvg(stats), HUD_WIDTH, HUD_HEIGHT);
         await OBR.scene.items.updateItems([existing.id], (items) => {
           for (const it of items) {
             it.image.url = dataUri;
+            it.image.mime = "image/png";
             it.position = { x: posX, y: posY };
             it.visible = token.visible !== false;
             it.metadata[HUD_MARKER_KEY] = { sourceId: token.id, hash };
@@ -161,9 +181,9 @@ async function sync() {
         });
       }
     } else {
-      const dataUri = svgToDataUri(buildHudSvg(stats));
+      const dataUri = await svgToPngDataUri(buildHudSvg(stats), HUD_WIDTH, HUD_HEIGHT);
       const item = buildImage(
-        { width: HUD_WIDTH, height: HUD_HEIGHT, url: dataUri, mime: "image/svg+xml" },
+        { width: HUD_WIDTH, height: HUD_HEIGHT, url: dataUri, mime: "image/png" },
         { dpi: assetDpi, offset: { x: HUD_WIDTH / 2, y: 0 } }
       )
         .position({ x: posX, y: posY })
@@ -183,11 +203,19 @@ async function sync() {
   }
 }
 
+function logSyncError(err) {
+  try {
+    console.error("Lancer HUD sync error:", JSON.stringify(err, Object.getOwnPropertyNames(err)));
+  } catch (e2) {
+    console.error("Lancer HUD sync error (raw):", err);
+  }
+}
+
 let syncTimer = null;
 function scheduleSync() {
   clearTimeout(syncTimer);
   syncTimer = setTimeout(() => {
-    sync().catch((err) => console.error("Lancer HUD sync error:", err));
+    sync().catch(logSyncError);
   }, 150);
 }
 
