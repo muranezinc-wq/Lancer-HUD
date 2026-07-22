@@ -204,10 +204,11 @@ async function sync() {
 }
 
 function logSyncError(err) {
+  console.error("Lancer HUD sync error (objeto):", err);
   try {
-    console.error("Lancer HUD sync error:", JSON.stringify(err, Object.getOwnPropertyNames(err)));
+    console.error("Lancer HUD sync error (json):", JSON.stringify(err));
   } catch (e2) {
-    console.error("Lancer HUD sync error (raw):", err);
+    // ignore
   }
 }
 
