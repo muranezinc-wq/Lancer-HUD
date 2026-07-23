@@ -37,43 +37,59 @@ function buildLayout(bounds, stats) {
   const gap = rowH * 0.25;
   const barW = bounds.width;
   const fontSize = rowH * 0.8;
+  const padding = rowH * 0.2;
 
   const startX = bounds.position.x;
-  let y = bounds.position.y + bounds.height + bounds.height * 0.06;
+  const panelTop = bounds.position.y + bounds.height + bounds.height * 0.06;
+  let y = panelTop + padding;
 
   const specs = [];
 
   const mechName = stats.mechName || "Mech";
-  specs.push({ role: "mechName", type: "text", x: startX, y, width: barW, height: rowH, text: mechName });
+  specs.push({ role: "mechName", type: "text", z: 4, x: startX, y, width: barW, height: rowH, text: mechName });
   y += rowH + gap;
 
   const hp = stats.hp || { current: 0, max: 1 };
   const hpPct = hp.max ? Math.max(0, Math.min(1, hp.current / hp.max)) : 0;
-  specs.push({ role: "hpBg", type: "shape", x: startX, y, width: barW, height: rowH, color: "#0b1a24" });
-  specs.push({ role: "hpFill", type: "shape", x: startX, y, width: barW * hpPct, height: rowH, color: "#4fd8ff" });
-  specs.push({ role: "hpText", type: "text", x: startX, y, width: barW, height: rowH, text: `${hp.current} / ${hp.max}` });
+  specs.push({ role: "hpBg", type: "shape", z: 2, x: startX, y, width: barW, height: rowH, color: "#0b1a24" });
+  specs.push({ role: "hpFill", type: "shape", z: 3, x: startX, y, width: barW * hpPct, height: rowH, color: "#4fd8ff" });
+  specs.push({ role: "hpText", type: "text", z: 4, x: startX, y, width: barW, height: rowH, text: `${hp.current} / ${hp.max}` });
   y += rowH + gap;
 
   const structure = stats.structure || { current: 0, max: 4 };
   const stress = stats.stress || { current: 0, max: 4 };
   const structTxt = `Estrutura ${pipString(structure)}   Estresse ${pipString(stress)}`;
-  specs.push({ role: "structureStress", type: "text", x: startX, y, width: barW, height: rowH, text: structTxt });
+  specs.push({ role: "structureStress", type: "text", z: 4, x: startX, y, width: barW, height: rowH, text: structTxt });
   y += rowH + gap;
 
   const heat = stats.heat || { current: 0, max: 8 };
   const heatPct = heat.max ? Math.max(0, Math.min(1, heat.current / heat.max)) : 0;
-  specs.push({ role: "heatBg", type: "shape", x: startX, y, width: barW, height: rowH, color: "#0b1a24" });
-  specs.push({ role: "heatFill", type: "shape", x: startX, y, width: barW * heatPct, height: rowH, color: "#e0913a" });
+  specs.push({ role: "heatBg", type: "shape", z: 2, x: startX, y, width: barW, height: rowH, color: "#0b1a24" });
+  specs.push({ role: "heatFill", type: "shape", z: 3, x: startX, y, width: barW * heatPct, height: rowH, color: "#e0913a" });
   specs.push({
     role: "heatRedline",
     type: "shape",
+    z: 3.5,
     x: startX + barW * 0.75,
     y,
     width: Math.max(1, barW * 0.01),
     height: rowH,
     color: "#aa3333",
   });
-  specs.push({ role: "heatText", type: "text", x: startX, y, width: barW, height: rowH, text: `${heat.current} / ${heat.max}` });
+  specs.push({ role: "heatText", type: "text", z: 4, x: startX, y, width: barW, height: rowH, text: `${heat.current} / ${heat.max}` });
+  y += rowH;
+
+  // painel de fundo, atrás de tudo, cobrindo a HUD inteira
+  specs.unshift({
+    role: "panelBg",
+    type: "shape",
+    z: 1,
+    x: startX - padding,
+    y: panelTop,
+    width: barW + padding * 2,
+    height: y + padding - panelTop,
+    color: "#050b12",
+  });
 
   return { specs, fontSize };
 }
@@ -90,7 +106,7 @@ function materialize(spec, token, fontSize) {
       .strokeWidth(0)
       .attachedTo(token.id)
       .layer(token.layer)
-      .zIndex((token.zIndex ?? 0) + 1)
+      .zIndex((token.zIndex ?? 0) + spec.z)
       .locked(true)
       .disableHit(true)
       .disableAttachmentBehavior(["ROTATION"])
@@ -114,7 +130,7 @@ function materialize(spec, token, fontSize) {
     .lineHeight(1)
     .attachedTo(token.id)
     .layer(token.layer)
-    .zIndex((token.zIndex ?? 0) + 2)
+    .zIndex((token.zIndex ?? 0) + spec.z)
     .locked(true)
     .disableHit(true)
     .disableAttachmentBehavior(["ROTATION"])
